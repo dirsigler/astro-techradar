@@ -1,0 +1,35 @@
+---
+interface BreadcrumbItem {
+  label: string;
+  href?: string;
+}
+
+interface Props {
+  items: BreadcrumbItem[];
+}
+
+const { items } = Astro.props;
+---
+
+<nav class="mb-6 text-sm" style="color: var(--radar-text-faint);">
+  {items.map((item, i) => (
+    <>
+      {i > 0 && <span class="mx-2">/</span>}
+      {item.href ? (
+        <a href={item.href} class="breadcrumb-link">{item.label}</a>
+      ) : (
+        <span style="color: var(--radar-text-secondary);">{item.label}</span>
+      )}
+    </>
+  ))}
+</nav>
+
+<style>
+  .breadcrumb-link {
+    color: var(--radar-text-faint);
+    transition: color 0.15s;
+  }
+  .breadcrumb-link:hover {
+    color: var(--radar-text-secondary);
+  }
+</style>

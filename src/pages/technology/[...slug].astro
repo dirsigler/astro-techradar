@@ -1,43 +1,89 @@
 ---
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import Breadcrumb from '../../components/Breadcrumb.astro';
 import RingBadge from '../../components/RingBadge.astro';
 import MovedIndicator from '../../components/MovedIndicator.astro';
 import { Icon } from 'astro-icon/components';
+import { getBaseUrl, getSegmentSlug, getTechSegmentSlug } from '../../lib/utils';
 import config from 'virtual:techradar/config';
 import type { GetStaticPaths } from 'astro';
 
-const siteBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
-const base = `${siteBase}${config.basePath}/`;
+const base = getBaseUrl(config.basePath);
 
 export const getStaticPaths: GetStaticPaths = async () => {
-  const entries = await getCollection('technologies');
-  return entries.map((entry) => ({
-    params: { slug: entry.id },
-    props: { entry },
-  }));
+  const [entries, segmentEntries] = await Promise.all([
+    getCollection('technologies'),
+    getCollection('segments'),
+  ]);
+
+  const segmentMap = new Map(
+    segmentEntries.map((s) => [getSegmentSlug(s.id), { title: s.data.title, color: s.data.color }]),
+  );
+  const techById = new Map(entries.map((t) => [t.id, t]));
+  const tagSetById = new Map(
+    entries.map((t) => [t.id, new Set<string>((t.data.tags ?? []) as string[])]),
+  );
+
+  return entries.map((entry) => {
+    const segmentSlug = getTechSegmentSlug(entry.id);
+    const segmentInfo = segmentMap.get(segmentSlug);
+    const tags = (entry.data.tags ?? []) as string[];
+    const manualRelatedSlugs = (entry.data.related ?? []) as string[];
+
+    const manualRelated: Array<{ id: string; title: string }> = [];
+    const seen = new Set<string>([entry.id]);
+
+    for (const slug of manualRelatedSlugs) {
+      const target = techById.get(slug);
+      if (target && !seen.has(target.id)) {
+        seen.add(target.id);
+        manualRelated.push({ id: target.id, title: target.data.title });
+      }
+    }
+
+    const autoRelated: Array<{ id: string; title: string }> = [];
+    if (tags.length >= 2) {
+      for (const other of entries) {
+        if (seen.has(other.id)) continue;
+        const otherTagSet = tagSetById.get(other.id)!;
+        if (otherTagSet.size < 2) continue;
+        let sharedCount = 0;
+        for (const tag of tags) {
+          if (otherTagSet.has(tag) && ++sharedCount >= 2) {
+            autoRelated.push({ id: other.id, title: other.data.title });
+            break;
+          }
+        }
+      }
+    }
+
+    return {
+      params: { slug: entry.id },
+      props: {
+        entry,
+        segmentSlug,
+        segmentTitle: segmentInfo?.title ?? segmentSlug,
+        segmentColor: segmentInfo?.color ?? '#6c7086',
+        relatedTechnologies: [...manualRelated, ...autoRelated],
+      },
+    };
+  });
 };
 
-const { entry } = Astro.props as { entry: CollectionEntry<'technologies'> };
+const { entry, segmentSlug, segmentTitle, segmentColor, relatedTechnologies } = Astro.props as {
+  entry: CollectionEntry<'technologies'>;
+  segmentSlug: string;
+  segmentTitle: string;
+  segmentColor: string;
+  relatedTechnologies: Array<{ id: string; title: string }>;
+};
 const { Content } = await render(entry);
-
-// Extract segment slug from entry id (e.g., "cloud/aws" → "cloud")
-const parts = entry.id.split('/');
-const segmentSlug = parts.slice(0, -1).join('/');
-
-// Look up segment info for breadcrumb
-const segmentEntries = await getCollection('segments');
-const segmentEntry = segmentEntries.find((s) => {
-  const sSlug = s.id.replace(/\/index$/, '').replace(/^index$/, s.id);
-  return sSlug === segmentSlug;
-});
-const segmentTitle = segmentEntry?.data.title ?? segmentSlug;
-const segmentColor = segmentEntry?.data.color ?? '#6c7086';
 
 // Build "Edit on GitHub" URL from the entry's file path
 const techFileName = entry.id.split('/').pop();
 const editUrl = config.editing.enabled && config.editing.baseUrl
-  ? `${config.editing.baseUrl}/${segmentSlug}/${techFileName}.md`
+  ? `${config.editing.baseUrl.replace(/\/+$/, '')}/${segmentSlug}/${techFileName}.md`
   : null;
 
 const linkIconMap: Record<string, string> = {
@@ -56,40 +102,16 @@ const links = (entry.data.links ?? [])
   .sort((a, b) => a.order - b.order);
 
 const tags = (entry.data.tags ?? []) as string[];
-const manualRelatedSlugs = (entry.data.related ?? []) as string[];
-
-// Build related technologies: manual + auto (2+ shared tags)
-const allTechnologies = await getCollection('technologies');
-const manualRelated = manualRelatedSlugs
-  .map((slug) => allTechnologies.find((t) => t.id === slug))
-  .filter(Boolean);
-
-const manualIds = new Set(manualRelatedSlugs);
-manualIds.add(entry.id); // exclude self
-
-let autoRelated: typeof manualRelated = [];
-if (tags.length > 0) {
-  autoRelated = allTechnologies.filter((t) => {
-    if (manualIds.has(t.id)) return false;
-    const otherTags = (t.data.tags ?? []) as string[];
-    const shared = tags.filter((tag) => otherTags.includes(tag));
-    return shared.length >= 2;
-  });
-}
-
-const relatedTechnologies = [...manualRelated, ...autoRelated];
 ---
 
 <Base title={`${entry.data.title} — Tech Radar`}>
-  <nav class="mb-6 text-sm" style="color: var(--radar-text-faint);">
-    <a href={base} class="breadcrumb-link">Tech Radar</a>
-    <span class="mx-2">/</span>
-    <a href={`${base}segments/${segmentSlug}/`} class="breadcrumb-link">
-      {segmentTitle}
-    </a>
-    <span class="mx-2">/</span>
-    <span style="color: var(--radar-text-secondary);">{entry.data.title}</span>
-  </nav>
+  <Breadcrumb
+    items={[
+      { label: 'Tech Radar', href: base },
+      { label: segmentTitle, href: `${base}segments/${segmentSlug}/` },
+      { label: entry.data.title },
+    ]}
+  />
 
   <article>
     <header class="mb-8">
@@ -178,7 +200,7 @@ const relatedTechnologies = [...manualRelated, ...autoRelated];
         {relatedTechnologies.map((tech, i) => (
           <>
             <span class="mx-1.5">{i > 0 ? '·' : ''}</span>
-            <a href={`${base}technology/${tech.id}/`} class="related-link">{tech.data.title}</a>
+            <a href={`${base}technology/${tech.id}/`} class="related-link">{tech.title}</a>
           </>
         ))}
       </div>
@@ -204,14 +226,6 @@ const relatedTechnologies = [...manualRelated, ...autoRelated];
 </Base>
 
 <style>
-  .breadcrumb-link {
-    color: var(--radar-text-faint);
-    transition: color 0.15s;
-  }
-  .breadcrumb-link:hover {
-    color: var(--radar-text-secondary);
-  }
-
   .edit-link {
     display: inline-flex;
     align-items: center;

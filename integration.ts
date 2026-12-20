@@ -2,7 +2,6 @@ import type { AstroIntegration } from 'astro';
 import type { TechRadarUserConfig } from './config';
 import { resolveConfig } from './config';
 import icon from 'astro-icon';
-import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
@@ -17,7 +16,7 @@ export function createIntegration(
   return {
     name: '@dirsigler/astro-techradar',
     hooks: {
-      'astro:config:setup'({ injectRoute, updateConfig, config: astroConfig }) {
+      'astro:config:setup'({ injectRoute, updateConfig, config: astroConfig, logger }) {
         const bp = config.basePath; // e.g. "" or "/techradar"
 
         // Inject all routes (prefixed with basePath)
@@ -46,17 +45,23 @@ export function createIntegration(
             entrypoint: path.join(PKG_DIR, 'src/pages/feed.xml.ts'),
           });
         }
-        // Resolve theme CSS
+        // Resolve theme CSS (built-in name, absolute path, or relative to Astro project root)
         let themeCSS = '';
         const builtinPath = path.join(
           PKG_DIR,
           `src/themes/${config.theme}.css`,
         );
+        const customPath = path.isAbsolute(config.theme)
+          ? config.theme
+          : path.resolve(fileURLToPath(astroConfig.root), config.theme);
         if (existsSync(builtinPath)) {
           themeCSS = readFileSync(builtinPath, 'utf-8');
-        } else if (existsSync(config.theme)) {
-          // User provided an absolute or relative path to a custom theme
-          themeCSS = readFileSync(config.theme, 'utf-8');
+        } else if (existsSync(customPath)) {
+          themeCSS = readFileSync(customPath, 'utf-8');
+        } else {
+          logger.warn(
+            `Theme "${config.theme}" not found as a built-in theme or at "${customPath}". Falling back to unstyled defaults.`,
+          );
         }
 
         // Virtual modules for config and theme
@@ -74,7 +79,6 @@ export function createIntegration(
         updateConfig({
           vite: {
             plugins: [
-              tailwindcss(),
               {
                 name: 'techradar-virtual-modules',
                 resolveId(id: string) {

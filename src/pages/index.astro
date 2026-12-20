@@ -4,19 +4,21 @@ import Base from '../layouts/Base.astro';
 import Radar from '../components/Radar.astro';
 import RadarLegend from '../components/RadarLegend.astro';
 import { RINGS, RING_LABELS, RING_DESCRIPTIONS } from '../lib/radar';
+import { getBaseUrl, getSegmentSlug, getTechSegmentSlug } from '../lib/utils';
 import config from 'virtual:techradar/config';
 
-const siteBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
-const base = `${siteBase}${config.basePath}/`;
+const base = getBaseUrl(config.basePath);
 
-const segmentEntries = await getCollection('segments');
-const technologyEntries = await getCollection('technologies');
+const [segmentEntries, technologyEntries] = await Promise.all([
+  getCollection('segments'),
+  getCollection('technologies'),
+]);
 
 // Build segment data sorted by order
 const segments = segmentEntries
   .map((entry) => ({
     title: entry.data.title,
-    slug: entry.id.replace(/\/index$/, '').replace(/^index$/, entry.id),
+    slug: getSegmentSlug(entry.id),
     color: entry.data.color,
     order: entry.data.order,
   }))
@@ -28,8 +30,7 @@ const segmentMap = new Map(segments.map((s) => [s.slug, s]));
 // Build technology data with segment info
 const technologies = technologyEntries
   .map((entry) => {
-    const parts = entry.id.split('/');
-    const segmentSlug = parts.slice(0, -1).join('/');
+    const segmentSlug = getTechSegmentSlug(entry.id);
     const seg = segmentMap.get(segmentSlug);
     return {
       title: entry.data.title,
@@ -52,7 +53,6 @@ const legendSegments = segments.map((s) => ({
 }));
 
 const ringEntries = Object.entries(RING_LABELS) as [string, string][];
-
 ---
 
 <Base title={config.name}>
@@ -71,6 +71,7 @@ const ringEntries = Object.entries(RING_LABELS) as [string, string][];
         type="search"
         id="radar-search"
         placeholder={config.search.placeholder}
+        aria-label={config.search.placeholder}
         autocomplete="off"
         class="search-input"
       />
@@ -95,6 +96,14 @@ const ringEntries = Object.entries(RING_LABELS) as [string, string][];
           {label}
         </button>
       ))}
+      <button
+        id="active-tag-filter"
+        data-filter=""
+        data-type="tag"
+        class="filter-btn"
+        hidden
+        aria-label="Clear tag filter"
+      />
     </div>
   </div>
 
@@ -131,10 +140,13 @@ const ringEntries = Object.entries(RING_LABELS) as [string, string][];
     border-color: var(--radar-border-subtle);
     color: var(--radar-text);
   }
-.filter-btn.active {
+  .filter-btn.active {
     background-color: var(--radar-active-bg);
     border-color: var(--radar-active-bg);
     color: var(--radar-active-text);
+  }
+  .filter-btn[hidden] {
+    display: none;
   }
 
   .ring-descriptions {
@@ -176,58 +188,102 @@ const ringEntries = Object.entries(RING_LABELS) as [string, string][];
 
 <script>
   const buttons = document.querySelectorAll<HTMLButtonElement>('.filter-btn');
-  const dots = document.querySelectorAll<SVGCircleElement>('.radar-dot');
-  const legendRows = document.querySelectorAll<HTMLElement>('.legend-row');
-
+  const allBtn = document.querySelector<HTMLButtonElement>('[data-filter="all"]');
+  const activeTagBtn = document.getElementById('active-tag-filter') as HTMLButtonElement | null;
   const searchInput = document.getElementById('radar-search') as HTMLInputElement | null;
 
-  function filterDot(dot: SVGCircleElement, visible: boolean) {
-    const link = dot.closest('a') as SVGAElement | null;
-    if (!link) return;
-    link.style.opacity = visible ? '1' : '0.1';
-    link.style.pointerEvents = visible ? 'auto' : 'none';
-    link.setAttribute('tabindex', visible ? '0' : '-1');
+  interface FilterableItem {
+    el: HTMLElement | SVGAElement;
+    segment: string;
+    ring: string;
+    tagSet: Set<string>;
+    searchHaystack: string;
   }
 
-  function filterRow(row: HTMLElement, visible: boolean) {
-    row.style.opacity = visible ? '1' : '0.15';
-    row.style.pointerEvents = visible ? 'auto' : 'none';
-    row.setAttribute('tabindex', visible ? '0' : '-1');
+  function toFilterableItem(
+    target: HTMLElement | SVGAElement,
+    source: Element,
+  ): FilterableItem {
+    const title = source.getAttribute('data-title') ?? '';
+    const segment = source.getAttribute('data-segment') ?? '';
+    const ring = source.getAttribute('data-ring') ?? '';
+    const tagsRaw = source.getAttribute('data-tags') ?? '';
+    const tags = tagsRaw ? tagsRaw.split(',').filter(Boolean) : [];
+    return {
+      el: target,
+      segment,
+      ring,
+      tagSet: new Set(tags),
+      searchHaystack: `${title}\0${segment}\0${ring}\0${tagsRaw}`.toLowerCase(),
+    };
+  }
+
+  const filterableItems: FilterableItem[] = [];
+  document.querySelectorAll<SVGCircleElement>('.radar-dot').forEach((dot) => {
+    const link = dot.closest('a') as SVGAElement | null;
+    if (link) filterableItems.push(toFilterableItem(link, dot));
+  });
+  document.querySelectorAll<HTMLElement>('.legend-row').forEach((row) => {
+    filterableItems.push(toFilterableItem(row, row));
+  });
+
+  function setItemVisible(el: HTMLElement | SVGAElement, visible: boolean) {
+    if (visible) {
+      delete el.dataset.hidden;
+      el.removeAttribute('aria-hidden');
+      el.setAttribute('tabindex', '0');
+    } else {
+      el.dataset.hidden = 'true';
+      el.setAttribute('aria-hidden', 'true');
+      el.setAttribute('tabindex', '-1');
+    }
+  }
+
+  function applyPredicate(predicate: (item: FilterableItem) => boolean) {
+    for (const item of filterableItems) {
+      setItemVisible(item.el, predicate(item));
+    }
+  }
+
+  function hideActiveTagChip() {
+    if (!activeTagBtn || activeTagBtn.hidden) return;
+    activeTagBtn.hidden = true;
+    activeTagBtn.dataset.filter = '';
+    if (window.location.search.includes('tag=')) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('tag');
+      window.history.replaceState(null, '', url.pathname + url.search);
+    }
+  }
+
+  function setActiveButton(btn: HTMLButtonElement | null) {
+    buttons.forEach((b) => b.classList.remove('active'));
+    btn?.classList.add('active');
+  }
+
+  function resetAll() {
+    hideActiveTagChip();
+    setActiveButton(allBtn);
+    applyPredicate(() => true);
   }
 
   function applySearch(query: string) {
     const q = query.toLowerCase().trim();
+    hideActiveTagChip();
+    setActiveButton(allBtn);
+    applyPredicate((item) => !q || item.searchHaystack.includes(q));
+  }
 
-    buttons.forEach((b) => b.classList.remove('active'));
-    document.querySelector('[data-filter="all"]')?.classList.add('active');
-
-    dots.forEach((dot) => {
-      const title = (dot.getAttribute('data-title') ?? '').toLowerCase();
-      const segment = (dot.getAttribute('data-segment') ?? '').toLowerCase();
-      const ring = (dot.getAttribute('data-ring') ?? '').toLowerCase();
-      const tags = (dot.getAttribute('data-tags') ?? '').toLowerCase();
-      filterDot(dot, !q || title.includes(q) || segment.includes(q) || ring.includes(q) || tags.includes(q));
-    });
-
-    legendRows.forEach((row) => {
-      const title = (row.querySelector('.legend-title')?.textContent ?? '').toLowerCase();
-      const segment = (row.dataset.segment ?? '').toLowerCase();
-      const ring = (row.dataset.ring ?? '').toLowerCase();
-      const tags = (row.dataset.tags ?? '').toLowerCase();
-      filterRow(row, !q || title.includes(q) || segment.includes(q) || ring.includes(q) || tags.includes(q));
+  function applyTypeFilter(type: string, filter: string) {
+    applyPredicate((item) => {
+      if (type === 'segment') return item.segment === filter;
+      if (type === 'ring') return item.ring === filter;
+      if (type === 'tag') return item.tagSet.has(filter);
+      return true;
     });
   }
 
-  searchInput?.addEventListener('input', () => applySearch(searchInput!.value));
-
-  const allBtn = document.querySelector<HTMLButtonElement>('[data-filter="all"]')!;
-
-  function resetAll() {
-    buttons.forEach((b) => b.classList.remove('active'));
-    allBtn.classList.add('active');
-    dots.forEach((dot) => filterDot(dot, true));
-    legendRows.forEach((row) => filterRow(row, true));
-  }
+  searchInput?.addEventListener('input', () => applySearch(searchInput.value));
 
   buttons.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -239,37 +295,11 @@ const ringEntries = Object.entries(RING_LABELS) as [string, string][];
         return;
       }
 
-      buttons.forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-
-      const filter = btn.dataset.filter!;
-      const type = btn.dataset.type!;
-
-      dots.forEach((dot) => {
-        const segment = dot.getAttribute('data-segment') ?? '';
-        const ring = dot.getAttribute('data-ring') ?? '';
-        const tags = (dot.getAttribute('data-tags') ?? '').split(',').filter(Boolean);
-
-        let visible = true;
-        if (type === 'segment') visible = segment === filter;
-        else if (type === 'ring') visible = ring === filter;
-        else if (type === 'tag') visible = tags.includes(filter);
-
-        filterDot(dot, visible);
-      });
-
-      legendRows.forEach((row) => {
-        const segment = row.dataset.segment ?? '';
-        const ring = row.dataset.ring ?? '';
-        const tags = (row.dataset.tags ?? '').split(',').filter(Boolean);
-
-        let visible = true;
-        if (type === 'segment') visible = segment === filter;
-        else if (type === 'ring') visible = ring === filter;
-        else if (type === 'tag') visible = tags.includes(filter);
-
-        filterRow(row, visible);
-      });
+      if (btn !== activeTagBtn) {
+        hideActiveTagChip();
+      }
+      setActiveButton(btn);
+      applyTypeFilter(btn.dataset.type ?? 'all', btn.dataset.filter ?? 'all');
     });
   });
 
@@ -312,9 +342,14 @@ const ringEntries = Object.entries(RING_LABELS) as [string, string][];
     searchInput.value = urlQuery;
     applySearch(urlQuery);
   } else if (urlTag) {
-    const tagBtn = Array.from(buttons).find(
-      (b) => b.dataset.type === 'tag' && b.dataset.filter === urlTag,
-    );
-    if (tagBtn) tagBtn.click();
+    if (activeTagBtn) {
+      activeTagBtn.dataset.filter = urlTag;
+      activeTagBtn.textContent = `#${urlTag} ×`;
+      activeTagBtn.hidden = false;
+      setActiveButton(activeTagBtn);
+    } else {
+      setActiveButton(null);
+    }
+    applyTypeFilter('tag', urlTag);
   }
 </script>

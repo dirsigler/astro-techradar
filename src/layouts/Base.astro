@@ -3,7 +3,8 @@ import config from 'virtual:techradar/config';
 import themeCSS from 'virtual:techradar/theme';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import { Icon } from 'astro-icon/components';
-import '../styles/global.css';
+import { getBaseUrl, getSiteBase } from '../lib/utils';
+import '../styles/compiled.css';
 
 interface Props {
   title?: string;
@@ -11,9 +12,14 @@ interface Props {
 }
 
 const { title = config.name, description = 'Technology Radar — tracking technology adoption across our organization' } = Astro.props;
-const siteBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
-const base = `${siteBase}${config.basePath}/`;
-const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
+const siteBase = getSiteBase();
+const base = getBaseUrl(config.basePath);
+const canonicalUrl = Astro.site ? new URL(Astro.url.pathname, Astro.site) : undefined;
+const logoSrc = config.logo
+  ? /^(https?:)?\/\//.test(config.logo)
+    ? config.logo
+    : `${siteBase}/${config.logo.replace(/^\//, '')}`
+  : undefined;
 ---
 
 <!doctype html>
@@ -23,13 +29,13 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href={`${siteBase}/favicon.svg`} />
-    <link rel="canonical" href={canonicalUrl} />
+    {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonicalUrl} />
+    {canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
@@ -57,25 +63,28 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
         if (t === 'light' || t === 'dark') {
           document.documentElement.setAttribute('data-theme', t);
         }
-        var isDark = t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var isDark = t
+          ? t === 'dark'
+          : colorMode === 'dark' ||
+            (colorMode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
         if (isDark) document.documentElement.classList.add('is-dark');
       })();
     </script>
   </head>
   <body class="flex min-h-screen flex-col">
     <header style="border-bottom: 1px solid var(--radar-border);">
-      <nav class="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-        <a href={base} class="nav-link flex items-center gap-3 text-xl font-bold tracking-tight">
-          {config.logo && (
+      <nav class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-5">
+        <a href={base} class="nav-link flex min-w-0 max-w-full items-center gap-3 text-xl font-bold tracking-tight">
+          {logoSrc && (
             <img
-              src={config.logo.startsWith('https://') ? config.logo : `${base}${config.logo.replace(/^\//, '')}`}
+              src={logoSrc}
               alt={config.name}
-              class="h-8 w-auto"
+              class="h-8 w-auto shrink-0"
             />
           )}
-          {config.name}
+          <span class="truncate">{config.name}</span>
         </a>
-        <div class="flex items-center gap-3">
+        <div class="flex max-w-full items-center gap-3">
           <slot name="nav-end" />
           {config.color.toggle && <ThemeToggle />}
         </div>
@@ -90,9 +99,9 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
       <div class="mx-auto max-w-6xl px-6 py-6">
         <div class="flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
           <span class="footer-text">
-            &copy; <a href="https://github.com/dirsigler/techradar" target="_blank" rel="noopener noreferrer" class="footer-link">Dennis Irsigler</a>
+            &copy; <a href="https://github.com/dirsigler/astro-techradar" target="_blank" rel="noopener noreferrer" class="footer-link">Dennis Irsigler</a>
             &nbsp;&middot;&nbsp;
-            <a href="https://github.com/dirsigler/techradar/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" class="footer-link">MIT License</a>
+            <a href="https://github.com/dirsigler/astro-techradar/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" class="footer-link">MIT License</a>
             {config.footer && <Fragment>&nbsp;&middot;&nbsp;<span set:html={config.footer} /></Fragment>}
           </span>
 
@@ -162,10 +171,13 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     position: relative;
     display: flex;
     align-items: center;
+    min-width: 0;
+    max-width: 100%;
   }
 
   :global(.search-input) {
     width: 12rem;
+    max-width: 100%;
     height: calc(1.25rem + 1rem + 2px);
     padding: 0 0.625rem;
     border-radius: 0.5rem;

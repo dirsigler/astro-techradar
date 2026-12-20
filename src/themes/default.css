@@ -56,80 +56,22 @@
   --radar-prose-hr: #e2e8f0;
 }
 
-/* Dark mode — system preference OR explicit data-theme attribute */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    /* Layout */
-    --radar-bg: #0f172a;
-    --radar-bg-secondary: #1e293b;
-    --radar-text: #e2e8f0;
-    --radar-text-secondary: #cbd5e1;
-    --radar-text-muted: #a3b1c1;   /* ~8.3:1 on #0f172a */
-    --radar-text-faint: #94a3b8;   /* ~5.6:1 on #0f172a */
-    --radar-border: #334155;
-    --radar-border-subtle: #566375; /* brighter for visibility, ~3.5:1 */
-
-    /* Interactive */
-    --radar-hover-bg: #334155;
-    --radar-link: #60a5fa;
-    --radar-active-bg: #2563eb;     /* deeper blue, 5.6:1 with white text */
-    --radar-active-text: #ffffff;
-
-    /* Radar SVG */
-    --radar-chart-center: #334155;
-    --radar-chart-mid: #1e293b;
-    --radar-chart-edge: #0f172a;
-    --radar-chart-ring: #475569;
-    --radar-chart-divider: #475569;
-    --radar-chart-label: #a3b1c1;
-    --radar-chart-band: 226, 232, 240;
-    --radar-dot-stroke: #0f172a;
-
-    /* Ring status */
-    --radar-ring-adopt: #4ade80;
-    --radar-ring-adopt-bg: rgba(74, 222, 128, 0.15);
-    --radar-ring-adopt-border: rgba(74, 222, 128, 0.3);
-    --radar-ring-trial: #60a5fa;
-    --radar-ring-trial-bg: rgba(96, 165, 250, 0.15);
-    --radar-ring-trial-border: rgba(96, 165, 250, 0.3);
-    --radar-ring-assess: #facc15;
-    --radar-ring-assess-bg: rgba(250, 204, 21, 0.15);
-    --radar-ring-assess-border: rgba(250, 204, 21, 0.3);
-    --radar-ring-hold: #f87171;
-    --radar-ring-hold-bg: rgba(248, 113, 113, 0.15);
-    --radar-ring-hold-border: rgba(248, 113, 113, 0.3);
-
-    /* Signals */
-    --radar-moved-in: #4ade80;
-    --radar-moved-out: #f87171;
-
-    /* Prose */
-    --radar-prose-body: #cbd5e1;
-    --radar-prose-headings: #e2e8f0;
-    --radar-prose-links: #60a5fa;
-    --radar-prose-bold: #e2e8f0;
-    --radar-prose-code: #a78bfa;
-    --radar-prose-quotes: #a3b1c1;
-    --radar-prose-hr: #475569;
-  }
-}
-
-/* Explicit dark override (user clicked toggle while system is light) */
-:root[data-theme="dark"] {
+/* Dark mode — activated by `.is-dark` class (set synchronously in Base.astro & ThemeToggle.astro) */
+:root.is-dark {
   /* Layout */
   --radar-bg: #0f172a;
   --radar-bg-secondary: #1e293b;
   --radar-text: #e2e8f0;
   --radar-text-secondary: #cbd5e1;
-  --radar-text-muted: #a3b1c1;
-  --radar-text-faint: #94a3b8;
+  --radar-text-muted: #a3b1c1;   /* ~8.3:1 on #0f172a */
+  --radar-text-faint: #94a3b8;   /* ~5.6:1 on #0f172a */
   --radar-border: #334155;
-  --radar-border-subtle: #566375;
+  --radar-border-subtle: #566375; /* brighter for visibility, ~3.5:1 */
 
   /* Interactive */
   --radar-hover-bg: #334155;
   --radar-link: #60a5fa;
-  --radar-active-bg: #2563eb;
+  --radar-active-bg: #2563eb;     /* deeper blue, 5.6:1 with white text */
   --radar-active-text: #ffffff;
 
   /* Radar SVG */

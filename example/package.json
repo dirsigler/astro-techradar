@@ -8,10 +8,9 @@
     "preview": "astro preview"
   },
   "dependencies": {
-    "@astrojs/rss": "^4.0.17",
-    "@astrojs/sitemap": "^3.7.1",
+    "@astrojs/sitemap": "^3.7.8",
     "@dirsigler/astro-techradar": "file:..",
-    "@iconify-json/lucide": "^1.2.98",
-    "astro": "^7.0.0"
+    "@iconify-json/lucide": "^1.2.168",
+    "astro": "^7.5.2"
   }
 }

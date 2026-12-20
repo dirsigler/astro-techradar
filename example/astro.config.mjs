@@ -25,7 +25,7 @@ export default defineConfig({
       // logo: "/logo.svg",
 
       // Footer text (supports HTML)
-      footer: "Built with Astro &middot",
+      footer: "Built with Astro &middot;",
 
       // Theme: 'default' | 'catppuccin-mocha' | path to custom CSS
       theme: "default",

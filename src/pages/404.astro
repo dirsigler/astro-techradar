@@ -1,9 +1,9 @@
 ---
 import Base from '../layouts/Base.astro';
+import { getBaseUrl } from '../lib/utils';
 import config from 'virtual:techradar/config';
 
-const siteBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
-const base = `${siteBase}${config.basePath}/`;
+const base = getBaseUrl(config.basePath);
 ---
 
 <Base title="Page Not Found — Tech Radar" description="The page you're looking for doesn't exist.">
