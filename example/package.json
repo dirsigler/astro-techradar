@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
+    "prebuild": "node -e \"const fs=require('node:fs'),cp=require('node:child_process');if(fs.existsSync('../package-lock.json')&&!fs.existsSync('../node_modules'))cp.execSync('npm --prefix .. ci --omit=dev',{stdio:'inherit'})\"",
     "build": "astro build",
     "preview": "astro preview"
   },
