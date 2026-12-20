@@ -1,5 +1,6 @@
 ---
-// Theme toggle — sun/moon button that cycles: system → light → dark → system
+// Theme toggle — sun/moon button that cycles: default → explicit opposite → default
+import config from 'virtual:techradar/config';
 ---
 
 <button
@@ -8,6 +9,7 @@
   class="theme-toggle"
   title="Toggle theme"
   aria-label="Toggle theme"
+  data-default-mode={config.color.mode}
 >
   <!-- Sun icon (shown in dark mode) -->
   <svg class="theme-icon sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -29,11 +31,17 @@
 
 <script>
   const toggle = document.getElementById('theme-toggle');
+  const defaultMode = toggle?.dataset.defaultMode ?? 'system';
+
+  function getDefaultTheme(): 'light' | 'dark' {
+    if (defaultMode === 'light' || defaultMode === 'dark') return defaultMode;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
 
   function getEffectiveTheme(): 'light' | 'dark' {
     const stored = localStorage.getItem('theme');
     if (stored === 'light' || stored === 'dark') return stored;
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    return getDefaultTheme();
   }
 
   function applyTheme() {
@@ -53,14 +61,13 @@
 
   toggle?.addEventListener('click', () => {
     const current = localStorage.getItem('theme');
-    const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
     let next: string | null;
     if (!current) {
-      // system → explicit opposite
-      next = systemDark ? 'light' : 'dark';
+      // default → explicit opposite
+      next = getDefaultTheme() === 'dark' ? 'light' : 'dark';
     } else {
-      // explicit → back to system
+      // explicit → back to default
       next = null;
     }
 
@@ -74,7 +81,7 @@
 
   // Listen for system preference changes
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-    if (!localStorage.getItem('theme')) {
+    if (!localStorage.getItem('theme') && defaultMode === 'system') {
       updateIcon();
     }
   });

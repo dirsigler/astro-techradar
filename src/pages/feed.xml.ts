@@ -1,5 +1,7 @@
 import type { APIContext } from 'astro';
-import { getCollection } from 'astro:content';
+import { getCollection, type CollectionEntry } from 'astro:content';
+import { RING_LABELS, type Ring } from '../lib/radar';
+import { getBaseUrl } from '../lib/utils';
 import config from 'virtual:techradar/config';
 
 function escapeXml(str: string): string {
@@ -13,23 +15,29 @@ function escapeXml(str: string): string {
 
 export async function GET(context: APIContext) {
   const site = context.site?.toString().replace(/\/+$/, '') ?? 'https://example.com';
-  const technologies = await getCollection('technologies');
+  const basePath = getBaseUrl(config.basePath);
+  const technologies = [...(await getCollection('technologies'))].sort((a, b) =>
+    a.data.title.localeCompare(b.data.title),
+  );
 
-  const items = technologies.map((entry: any) => {
-    const ring = entry.data.ring.charAt(0).toUpperCase() + entry.data.ring.slice(1);
+  const items = technologies.map((entry: CollectionEntry<'technologies'>) => {
+    const ring = RING_LABELS[entry.data.ring as Ring];
 
     let pubDate = '';
     if (entry.data.history && entry.data.history.length > 0) {
-      const sorted = [...entry.data.history].sort((a, b) =>
-        b.date.localeCompare(a.date),
-      );
-      const parsed = new Date(sorted[0].date);
+      let latestDate = entry.data.history[0].date;
+      for (let i = 1; i < entry.data.history.length; i++) {
+        if (entry.data.history[i].date.localeCompare(latestDate) > 0) {
+          latestDate = entry.data.history[i].date;
+        }
+      }
+      const parsed = new Date(latestDate);
       if (!isNaN(parsed.getTime())) {
         pubDate = `<pubDate>${parsed.toUTCString()}</pubDate>`;
       }
     }
 
-    const link = `${site}${config.basePath}/technology/${entry.id}/`;
+    const link = `${site}${basePath}technology/${entry.id}/`;
 
     return `    <item>
       <title>${escapeXml(`${entry.data.title} — ${ring}`)}</title>
@@ -44,7 +52,7 @@ export async function GET(context: APIContext) {
   const channelDescription = escapeXml(
     config.subtitle ?? `${config.name} — tracking technology adoption`,
   );
-  const channelLink = `${site}${config.basePath}/`;
+  const channelLink = `${site}${basePath}`;
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">

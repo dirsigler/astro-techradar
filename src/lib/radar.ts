@@ -34,15 +34,16 @@ function hash(str: string): number {
   return (Math.abs(h) % 10000) / 10000;
 }
 
+const QUADRANT_ANGLES: Record<number, { start: number; end: number }> = {
+  1: { start: (3 * Math.PI) / 2, end: 2 * Math.PI },
+  2: { start: 0, end: Math.PI / 2 },
+  3: { start: Math.PI / 2, end: Math.PI },
+  4: { start: Math.PI, end: (3 * Math.PI) / 2 },
+};
+
 /** Returns the angular range (in radians) for a given quadrant order (1-4). */
 export function quadrantAngles(order: number): { start: number; end: number } {
-  const mapping: Record<number, { start: number; end: number }> = {
-    1: { start: (3 * Math.PI) / 2, end: 2 * Math.PI },
-    2: { start: 0, end: Math.PI / 2 },
-    3: { start: Math.PI / 2, end: Math.PI },
-    4: { start: Math.PI, end: (3 * Math.PI) / 2 },
-  };
-  return mapping[order] ?? mapping[1];
+  return QUADRANT_ANGLES[order] ?? QUADRANT_ANGLES[1];
 }
 
 export interface DotPosition {
@@ -54,6 +55,7 @@ export interface DotPosition {
   moved: number;
   slug: string;
   segment: string;
+  tags: string[];
 }
 
 /**
@@ -68,47 +70,61 @@ export function positionDots(
     segment: string;
     color: string;
     order: number;
+    tags?: string[];
   }>,
 ): DotPosition[] {
-  const placed: DotPosition[] = [];
+  const n = technologies.length;
+  const placed = new Array<DotPosition>(n);
+  const xs = new Float64Array(n);
+  const ys = new Float64Array(n);
+  const anglePadding = 0.08;
+  const radiusPadding = PADDING;
 
-  for (const tech of technologies) {
+  for (let idx = 0; idx < n; idx++) {
+    const tech = technologies[idx];
     const { inner, outer } = RING_RADII[tech.ring];
     const angles = quadrantAngles(tech.order);
-    const anglePadding = 0.08;
-    const radiusPadding = PADDING;
+    const radiusSpan = outer - inner - 2 * radiusPadding;
+    const angleSpan = angles.end - angles.start - 2 * anglePadding;
 
     let bestX = CENTER;
     let bestY = CENTER;
-    let bestDist = -1;
+    let bestDistSq = -1;
 
     for (let attempt = 0; attempt < 30; attempt++) {
       const h1 = hash(tech.title + attempt);
       const h2 = hash(attempt + tech.title + 'y');
 
-      const r =
-        inner + radiusPadding + h1 * (outer - inner - 2 * radiusPadding);
-      const a =
-        angles.start + anglePadding + h2 * (angles.end - angles.start - 2 * anglePadding);
+      const r = inner + radiusPadding + h1 * radiusSpan;
+      const a = angles.start + anglePadding + h2 * angleSpan;
 
       const cx = CENTER + r * Math.cos(a);
       const cy = CENTER + r * Math.sin(a);
 
-      let minDist = Infinity;
-      for (const p of placed) {
-        const dx = cx - p.x;
-        const dy = cy - p.y;
-        minDist = Math.min(minDist, Math.sqrt(dx * dx + dy * dy));
+      let minDistSq = Infinity;
+      for (let i = 0; i < idx; i++) {
+        const dx = cx - xs[i];
+        const dy = cy - ys[i];
+        const distSq = dx * dx + dy * dy;
+        if (distSq <= bestDistSq) {
+          minDistSq = distSq;
+          break;
+        }
+        if (distSq < minDistSq) {
+          minDistSq = distSq;
+        }
       }
 
-      if (minDist > bestDist) {
-        bestDist = minDist;
+      if (minDistSq > bestDistSq) {
+        bestDistSq = minDistSq;
         bestX = cx;
         bestY = cy;
       }
     }
 
-    placed.push({
+    xs[idx] = bestX;
+    ys[idx] = bestY;
+    placed[idx] = {
       x: bestX,
       y: bestY,
       title: tech.title,
@@ -117,7 +133,8 @@ export function positionDots(
       moved: tech.moved,
       slug: tech.slug,
       segment: tech.segment,
-    });
+      tags: tech.tags ?? [],
+    };
   }
 
   return placed;

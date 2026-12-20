@@ -1,11 +1,11 @@
 ---
 import RingBadge from './RingBadge.astro';
 import MovedIndicator from './MovedIndicator.astro';
-import { RINGS } from '../lib/radar';
+import { RINGS, type Ring } from '../lib/radar';
 
 interface Technology {
   title: string;
-  ring: 'adopt' | 'trial' | 'assess' | 'hold';
+  ring: Ring;
   moved: number;
   href: string;
   segment: string;
@@ -25,11 +25,21 @@ interface Props {
 }
 
 const { technologies, segments } = Astro.props;
+
+const grouped = new Map<string, Record<Ring, Technology[]>>();
+for (const tech of technologies) {
+  let byRing = grouped.get(tech.segment);
+  if (!byRing) {
+    byRing = { adopt: [], trial: [], assess: [], hold: [] };
+    grouped.set(tech.segment, byRing);
+  }
+  byRing[tech.ring].push(tech);
+}
 ---
 
 <div class="mt-12 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
   {segments.map((segment) => {
-    const segTechs = technologies.filter((t) => t.segment === segment.slug);
+    const byRing = grouped.get(segment.slug);
     return (
       <div>
         <h3 class="legend-heading">
@@ -38,12 +48,13 @@ const { technologies, segments } = Astro.props;
         </h3>
         <ul class="legend-grid">
           {RINGS.map((ring) => {
-            const ringTechs = segTechs.filter((t) => t.ring === ring);
+            const ringTechs = byRing?.[ring] ?? [];
             return ringTechs.map((tech) => (
               <li class="contents">
                 <a
                   href={tech.href}
                   class="legend-row"
+                  data-title={tech.title}
                   data-segment={tech.segment}
                   data-ring={tech.ring}
                   data-tags={tech.tags.join(',')}
@@ -97,6 +108,10 @@ const { technologies, segments } = Astro.props;
     color: var(--radar-text-muted);
     text-decoration: none;
     transition: background-color 0.15s, color 0.15s, opacity 0.3s ease;
+  }
+  .legend-row[data-hidden='true'] {
+    opacity: 0.15;
+    pointer-events: none;
   }
 
   .legend-row:hover,

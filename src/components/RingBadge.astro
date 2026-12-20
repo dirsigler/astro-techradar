@@ -1,20 +1,15 @@
 ---
+import { RING_LABELS, type Ring } from '../lib/radar';
+
 interface Props {
-  ring: 'adopt' | 'trial' | 'assess' | 'hold';
+  ring: Ring;
 }
 
 const { ring } = Astro.props;
-
-const labels: Record<string, string> = {
-  adopt: 'Adopt',
-  trial: 'Trial',
-  assess: 'Assess',
-  hold: 'Hold',
-};
 ---
 
 <span class={`ring-badge ring-${ring}`}>
-  {labels[ring]}
+  {RING_LABELS[ring]}
 </span>
 
 <style>

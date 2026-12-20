@@ -25,14 +25,14 @@ export const technologySchema = z.object({
   owner: z
     .object({
       name: z.string(),
-      url: z.string().url().optional(),
+      url: z.url().optional(),
     })
     .optional(),
   links: z
     .array(
       z.object({
         label: z.string(),
-        url: z.string().url(),
+        url: z.url(),
         type: z.enum(['docs', 'repo', 'website', 'community']).default('website'),
       }),
     )

@@ -1,47 +1,66 @@
 ---
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import Breadcrumb from '../../components/Breadcrumb.astro';
 import TechnologyCard from '../../components/TechnologyCard.astro';
-import { RINGS, RING_LABELS } from '../../lib/radar';
+import { RINGS, RING_LABELS, type Ring } from '../../lib/radar';
+import { getBaseUrl, getSegmentSlug, getTechSegmentSlug } from '../../lib/utils';
 import config from 'virtual:techradar/config';
 import type { GetStaticPaths } from 'astro';
 
-const siteBase = import.meta.env.BASE_URL.replace(/\/+$/, '');
-const base = `${siteBase}${config.basePath}/`;
+const base = getBaseUrl(config.basePath);
 
 export const getStaticPaths: GetStaticPaths = async () => {
-  const segmentEntries = await getCollection('segments');
+  const [segmentEntries, technologyEntries] = await Promise.all([
+    getCollection('segments'),
+    getCollection('technologies'),
+  ]);
+
+  const bySegment = new Map<string, CollectionEntry<'technologies'>[]>();
+  for (const tech of technologyEntries) {
+    const segSlug = getTechSegmentSlug(tech.id);
+    let list = bySegment.get(segSlug);
+    if (!list) {
+      list = [];
+      bySegment.set(segSlug, list);
+    }
+    list.push(tech);
+  }
+
   return segmentEntries.map((entry) => {
-    const slug = entry.id.replace(/\/index$/, '').replace(/^index$/, entry.id);
+    const slug = getSegmentSlug(entry.id);
     return {
       params: { segment: slug },
-      props: { entry },
+      props: { entry, segmentTechnologies: bySegment.get(slug) ?? [] },
     };
   });
 };
 
-const { entry } = Astro.props as { entry: CollectionEntry<'segments'> };
-const segmentSlug = Astro.params.segment;
+const { entry, segmentTechnologies } = Astro.props as {
+  entry: CollectionEntry<'segments'>;
+  segmentTechnologies: CollectionEntry<'technologies'>[];
+};
 
 const { Content } = await render(entry);
 
-const technologyEntries = await getCollection('technologies');
-const segTechnologies = technologyEntries
-  .filter((t) => t.id.startsWith(`${segmentSlug}/`))
-  .map((t) => ({
+const byRing: Record<Ring, Array<{ title: string; ring: Ring; moved: number; href: string }>> = {
+  adopt: [],
+  trial: [],
+  assess: [],
+  hold: [],
+};
+for (const t of segmentTechnologies) {
+  byRing[t.data.ring].push({
     title: t.data.title,
     ring: t.data.ring,
     moved: t.data.moved,
     href: `${base}technology/${t.id}/`,
-  }));
+  });
+}
 ---
 
 <Base title={`${entry.data.title} — Tech Radar`}>
-  <nav class="mb-6 text-sm" style="color: var(--radar-text-faint);">
-    <a href={base} class="breadcrumb-link">Tech Radar</a>
-    <span class="mx-2">/</span>
-    <span style="color: var(--radar-text-secondary);">{entry.data.title}</span>
-  </nav>
+  <Breadcrumb items={[{ label: 'Tech Radar', href: base }, { label: entry.data.title }]} />
 
   <div class="mb-8">
     <h1 class="text-3xl font-bold flex items-center gap-3" style="color: var(--radar-text);">
@@ -54,7 +73,7 @@ const segTechnologies = technologyEntries
   </div>
 
   {RINGS.map((ring) => {
-    const ringTechs = segTechnologies.filter((t) => t.ring === ring);
+    const ringTechs = byRing[ring];
     if (ringTechs.length === 0) return null;
     return (
       <section class="mb-6">
@@ -73,13 +92,3 @@ const segTechnologies = technologyEntries
     );
   })}
 </Base>
-
-<style>
-  .breadcrumb-link {
-    color: var(--radar-text-faint);
-    transition: color 0.15s;
-  }
-  .breadcrumb-link:hover {
-    color: var(--radar-text-secondary);
-  }
-</style>

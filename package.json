@@ -21,6 +21,12 @@
     ".": "./index.ts",
     "./schemas": "./schemas.ts"
   },
+  "scripts": {
+    "build:css": "tailwindcss -i src/styles/global.css -o src/styles/compiled.css --minify",
+    "check": "astro check",
+    "test:e2e": "playwright test",
+    "test": "npm run build:css && npm run check && npm run test:e2e"
+  },
   "files": [
     "LICENSE",
     "README.md",
@@ -44,13 +50,15 @@
     }
   },
   "dependencies": {
-    "@tailwindcss/typography": "^0.5.20",
-    "@tailwindcss/vite": "~4.3.0",
-    "astro-icon": "^1.1.5",
-    "tailwindcss": "~4.3.0"
+    "astro-icon": "^1.2.0"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.9",
+    "@astrojs/check": "^0.9.12",
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/cli": "~4.3.5",
+    "@tailwindcss/typography": "^0.5.20",
+    "@types/node": "^24.19.5",
+    "tailwindcss": "~4.3.5",
     "typescript": "^6.0.3"
   }
 }

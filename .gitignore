@@ -24,3 +24,11 @@ pnpm-debug.log*
 .idea/
 .vscode/
 .claude/
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+e2e/fixtures/*/.astro/
+e2e/fixtures/*/dist/
