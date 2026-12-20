@@ -6,6 +6,10 @@ updates:
       interval: daily
     cooldown:
       default-days: 7
+    ignore:
+      # @astrojs/check currently requires typescript ^5.0.0 || ^6.0.0
+      - dependency-name: typescript
+        versions: [">=7.0.0"]
   - package-ecosystem: npm
     directory: /example
     schedule:
