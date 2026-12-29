@@ -11,7 +11,7 @@
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",
     "@dirsigler/astro-techradar": "file:..",
-    "@iconify-json/lucide": "^1.2.168",
+    "@iconify-json/lucide": "^1.2.169",
     "astro": "^7.5.2"
   }
 }
